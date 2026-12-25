@@ -1,0 +1,1016 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1D Effective-Mass DFT / MS-DFT</title>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+:root{--bg:#f5f7fb;--panel:#fff;--ink:#172033;--muted:#667085;--line:#e4e8f0;--blue:#315eea;--blue2:#edf2ff;--green:#16794a;--red:#b42318;--shadow:0 8px 30px rgba(20,32,60,.06)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans KR",sans-serif;line-height:1.5}
+header{background:linear-gradient(120deg,#172b55,#294d91);color:#fff;padding:32px 22px 28px}header .inner,main{max-width:1200px;margin:0 auto}header .eyebrow{font-size:12px;letter-spacing:.12em;text-transform:uppercase;opacity:.75;font-weight:700}h1{margin:8px 0 5px;font-size:clamp(24px,4vw,34px);line-height:1.2}header p{margin:0;color:#dce6ff;max-width:850px;font-size:14px}
+main{padding:22px 18px 46px}.layout{display:grid;grid-template-columns:360px minmax(0,1fr);gap:18px;align-items:start}.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}.sidebar{padding:18px;position:sticky;top:14px}.section-title{font-size:15px;font-weight:750;margin:0 0 12px}.group{border-top:1px solid var(--line);padding:14px 0}.group:first-of-type{border-top:0;padding-top:0}.group h3{font-size:13px;margin:0 0 10px;color:#344054}.field-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.field{min-width:0}.field.full{grid-column:1/-1}label{display:block;font-size:11px;color:var(--muted);margin:0 0 4px;font-weight:650}input,select{width:100%;border:1px solid #d6dce7;border-radius:8px;background:#fff;padding:8px 9px;font-size:13px;color:var(--ink);min-width:0}input:focus,select:focus{outline:2px solid #c7d5ff;border-color:#7795ff}.check{display:flex;align-items:center;gap:8px;font-size:12px;color:#344054;margin-top:8px}.check input{width:auto}.hint{font-size:11px;color:var(--muted);margin-top:6px}.mode-note{background:var(--blue2);border-radius:9px;padding:9px 10px;color:#344c88;font-size:11px;margin-top:10px}.buttons{display:flex;gap:8px;margin-top:14px}.btn{border:0;border-radius:9px;padding:10px 13px;font-size:13px;font-weight:700;cursor:pointer}.btn.primary{background:var(--blue);color:#fff;flex:1}.btn.secondary{background:#eef1f6;color:#334155}.btn:disabled{opacity:.55;cursor:wait}.status{margin-top:12px;padding:10px 11px;border-radius:9px;background:#f3f5f8;color:#475467;font-size:12px;min-height:40px}.status.success{background:#ecfdf3;color:var(--green)}.status.error{background:#fff1f0;color:var(--red)}
+.content{display:grid;gap:16px}.intro{padding:18px 20px}.intro h2{margin:0 0 4px;font-size:17px}.intro p{margin:0;color:var(--muted);font-size:12px}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.metric{padding:14px 15px}.metric .k{font-size:11px;color:var(--muted);font-weight:650}.metric .v{font-size:19px;font-weight:800;margin-top:4px;overflow-wrap:anywhere}.metric .u{font-size:10px;color:var(--muted)}.chart-card{padding:16px 18px;min-width:0}.chart-card h3{font-size:14px;margin:0 0 12px}.chart-wrap{height:255px;position:relative}.chart-wrap.tall{height:310px}.chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.chart-grid .chart-card{min-width:0}.result-header{display:flex;align-items:center;justify-content:space-between;gap:12px}.pill{display:inline-flex;align-items:center;border-radius:99px;padding:4px 9px;font-size:10px;font-weight:750;background:#eef2ff;color:#304db0}.pill.ok{background:#ecfdf3;color:#137547}.pill.bad{background:#fff1f0;color:#b42318}.table-wrap{overflow:auto;max-height:320px;border:1px solid var(--line);border-radius:10px}table{border-collapse:collapse;width:100%;font-size:11px;white-space:nowrap}th,td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:right}th{background:#f8f9fc;color:#475467;position:sticky;top:0}th:first-child,td:first-child{text-align:left}.disclaimer{font-size:11px;color:#667085;padding:0 3px}.hidden{display:none!important}.foot{font-size:11px;color:#7a8496;text-align:center;padding:22px 0 0}
+@media(max-width:950px){.layout{grid-template-columns:1fr}.sidebar{position:static}.metrics{grid-template-columns:repeat(2,1fr)}}@media(max-width:640px){main{padding:14px 10px 32px}.chart-grid{grid-template-columns:1fr}.field-grid{gap:8px}.sidebar{padding:14px}.chart-wrap{height:230px}}
+</style>
+</head>
+<body>
+<header><div class="inner"><div class="eyebrow">Browser-based numerical physics</div><h1>1D Effective-Mass DFT / MS-DFT</h1><p>1차원 유효질량 근사에서 전자밀도 자기일관장(SCF) 계산과 coherent ballistic 수송을 실행합니다. 입력 단위는 Å, eV이며 계산은 브라우저 내부 Python/NumPy 환경에서 수행됩니다.</p></div></header>
+<main>
+<div class="layout">
+<aside class="panel sidebar">
+  <h2 class="section-title">계산 설정</h2>
+  <section class="group"><h3>Potential</h3><div class="field-grid">
+    <div class="field full"><label for="potentialKind">Potential type</label><select id="potentialKind"><option value="well" selected>well</option><option value="no potential">no potential</option><option value="harmonic">harmonic</option><option value="double-wall">double-wall</option><option value="single-wall">single-wall</option></select></div>
+    <div class="field"><label for="height">Height [eV]</label><input id="height" type="number" value="10" step="any"></div>
+    <div class="field"><label for="width">Width [Å]</label><input id="width" type="number" value="1" min="0.000001" step="any"></div>
+    <div class="field full"><label for="bias">Bias [eV]</label><input id="bias" type="number" value="0" step="any"><div class="hint">선형 외부 퍼텐셜 램프의 왼쪽/오른쪽 끝은 각각 +bias/2, −bias/2입니다.</div></div>
+  </div></section>
+  <section class="group"><h3>Grid and material</h3><div class="field-grid">
+    <div class="field"><label for="xMin">x min [Å]</label><input id="xMin" type="number" value="0" step="any"></div>
+    <div class="field"><label for="xMax">x max [Å]</label><input id="xMax" type="number" value="20" step="any"></div>
+    <div class="field"><label for="nPoints">Grid points</label><input id="nPoints" type="number" value="101" min="3" max="1001" step="1"></div>
+    <div class="field"><label for="mass">Effective mass (m*/mₑ)</label><input id="mass" type="number" value="1" min="0.000001" step="any"></div>
+    <div class="field"><label for="dielectric">Dielectric (εᵣ)</label><input id="dielectric" type="number" value="1" min="0.000001" step="any"></div>
+  </div></section>
+  <section class="group"><h3>SCF / electronic structure</h3><div class="field-grid">
+    <div class="field full"><label for="mode">Calculation method</label><select id="mode"><option value="dft" selected>Equilibrium DFT</option><option value="msdft">MS-DFT occupation model</option></select></div>
+    <div class="field"><label for="electrons">Electrons</label><input id="electrons" type="number" value="2" min="1" max="20" step="1"></div>
+    <div class="field"><label for="maxIter">Max iterations</label><input id="maxIter" type="number" value="150" min="2" max="2000" step="1"></div>
+    <div class="field"><label for="tolerance">Convergence tolerance</label><input id="tolerance" type="number" value="0.00001" min="0.0000000001" step="any"></div>
+    <div class="field"><label for="mixing">Mixing</label><input id="mixing" type="number" value="0.02" min="0.001" max="1" step="any"></div>
+    <div class="field full dft-only"><label for="criterion">DFT convergence criterion</label><select id="criterion"><option value="total_energy" selected>Total energy</option><option value="eigenvalue">Ground eigenvalue</option></select></div>
+    <div class="field full dft-only"><label class="check"><input id="scaledDensity" type="checkbox"> Scaled density (comparison option)</label></div>
+    <div class="field ms-only"><label for="leftFraction">L boundary fraction</label><input id="leftFraction" type="number" value="0.25" min="0.01" max="0.98" step="any"></div>
+    <div class="field ms-only"><label for="rightFraction">R boundary fraction</label><input id="rightFraction" type="number" value="0.75" min="0.02" max="0.99" step="any"></div>
+  </div><div id="modeNote" class="mode-note">평형 DFT는 정수 닫힌껍질 점유를 사용합니다. tolerance의 단위는 eV입니다.</div></section>
+  <section class="group"><h3>Ballistic transport (NEGF)</h3>
+    <label class="check"><input id="calcTransport" type="checkbox" checked> Calculate coherent ballistic transport</label>
+    <div id="transportFields" class="field-grid" style="margin-top:10px">
+      <div class="field"><label for="energyMin">E min [eV]</label><input id="energyMin" type="number" value="0" step="any"></div>
+      <div class="field"><label for="energyMax">E max [eV]</label><input id="energyMax" type="number" value="80" step="any"></div>
+      <div class="field"><label for="energyPoints">Energy points</label><input id="energyPoints" type="number" value="161" min="2" max="1001" step="1"></div>
+      <div class="field dft-only"><label for="fermiLeft">Left Fermi [eV]</label><input id="fermiLeft" type="number" value="0" step="any"></div>
+      <div class="field dft-only"><label for="fermiRight">Right Fermi [eV]</label><input id="fermiRight" type="number" value="0" step="any"></div>
+      <div class="field full"><label for="temperature">Temperature [K]</label><input id="temperature" type="number" value="300" min="0" max="5000" step="any"></div>
+    </div>
+    <div id="transportNote" class="hint">수송을 끄면 transmission 및 전류 계산을 생략합니다.</div>
+  </section>
+  <div class="buttons"><button id="runButton" class="btn primary">▶ Run calculation</button><button id="saveButton" class="btn secondary" disabled>Save ZIP</button></div>
+  <div id="status" class="status">계산할 설정을 입력하고 Run calculation을 누르세요. 첫 실행 시 계산용 모듈을 내려받습니다.</div>
+</aside>
+
+<div class="content">
+  <section class="panel intro"><div class="result-header"><div><h2>Calculation results</h2><p>계산을 실행하면 수렴 상태, 전자밀도, 유효 퍼텐셜, 고유상태 및 수송 결과가 여기에 표시됩니다.</p></div><span id="methodPill" class="pill">No result</span></div></section>
+  <section class="metrics">
+    <div class="panel metric"><div class="k">Total energy</div><div id="energyMetric" class="v">—</div><div class="u">eV</div></div>
+    <div class="panel metric"><div class="k">SCF iterations</div><div id="iterationMetric" class="v">—</div><div class="u">iterations</div></div>
+    <div class="panel metric"><div class="k">Integrated density</div><div id="densityMetric" class="v">—</div><div class="u">electron count from ∫n(x)dx</div></div>
+    <div class="panel metric"><div class="k">Landauer current</div><div id="currentMetric" class="v">—</div><div class="u">A</div></div>
+  </section>
+  <section class="chart-grid">
+    <article class="panel chart-card"><h3>External and effective potential</h3><div class="chart-wrap"><canvas id="potentialChart"></canvas></div></article>
+    <article class="panel chart-card"><h3>Electron density</h3><div class="chart-wrap"><canvas id="densityChart"></canvas></div></article>
+    <article class="panel chart-card"><h3>Eigenstates</h3><div class="chart-wrap tall"><canvas id="eigenChart"></canvas></div></article>
+    <article id="transmissionCard" class="panel chart-card"><h3>Transmission function</h3><div class="chart-wrap"><canvas id="transmissionChart"></canvas></div></article>
+    <article class="panel chart-card"><h3>SCF convergence history</h3><div class="chart-wrap"><canvas id="historyChart"></canvas></div></article>
+    <article id="occupationCard" class="panel chart-card hidden"><h3>MS-DFT state occupations and reservoir weights</h3><div class="table-wrap"><table><thead><tr><th>State</th><th>Energy [eV]</th><th>Occupation</th><th>Left weight</th><th>Right weight</th><th>Origin</th></tr></thead><tbody id="occupationBody"></tbody></table></div><div class="hint" id="quasiFermi"></div></article>
+  </section>
+  <p class="disclaimer">모델 범위: 업로드된 Python 프로젝트의 1차원 유효질량 근사, 유한차분 Hamiltonian, Hartree/XC 근사 및 coherent ballistic NEGF 구현을 브라우저에서 실행합니다. 일반적인 3차원 전자구조 계산기 또는 실험 소자 예측 도구는 아닙니다.</p>
+</div>
+</div>
+<div class="foot">DFT project browser edition · Calculations run locally in this browser after the runtime has loaded.</div>
+</main>
+
+<script type="text/plain" id="py-potential">"""External-potential presets for the 1D effective-mass model.
+
+Public inputs and outputs use Angstrom and eV.  This module deliberately has
+no dependency on the SCF solver so a profile can be inspected before a
+calculation is started.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+
+
+POTENTIAL_KINDS = (
+    "no potential",
+    "harmonic",
+    "well",
+    "double-wall",
+    "single-wall",
+)
+
+
+@dataclass(frozen=True)
+class Grid1D:
+    """Uniform 1D grid described in Angstrom."""
+
+    x_min_ang: float = 0.0
+    x_max_ang: float = 20.0
+    n_points: int = 101
+
+    def points(self) -> np.ndarray:
+        if not np.isfinite(self.x_min_ang) or not np.isfinite(self.x_max_ang):
+            raise ValueError("grid limits must be finite")
+        if self.x_max_ang <= self.x_min_ang:
+            raise ValueError("x_max_ang must be greater than x_min_ang")
+        if self.n_points < 3:
+            raise ValueError("n_points must be at least 3")
+        return np.linspace(self.x_min_ang, self.x_max_ang, self.n_points)
+
+
+@dataclass(frozen=True)
+class PotentialConfig:
+    """Parameters for one of :data:`POTENTIAL_KINDS`.
+
+    ``bias_ev`` is added as a linear ramp: ``+bias/2`` on the left edge and
+    ``-bias/2`` on the right edge.  The structural part is central-symmetric.
+    """
+
+    kind: str = "well"
+    height_ev: float = 10.0
+    width_ang: float = 1.0
+    bias_ev: float = 0.0
+
+    def validate(self, grid: Grid1D) -> None:
+        if self.kind not in POTENTIAL_KINDS:
+            raise ValueError(f"unknown potential kind {self.kind!r}")
+        if not np.isfinite(self.height_ev) or not np.isfinite(self.bias_ev):
+            raise ValueError("height_ev and bias_ev must be finite")
+        if self.width_ang <= 0 or self.width_ang > grid.x_max_ang - grid.x_min_ang:
+            raise ValueError("width_ang must be positive and fit inside the grid")
+
+
+def build_potential(grid: Grid1D, config: PotentialConfig) -> np.ndarray:
+    """Return the external potential on ``grid`` in eV.
+
+    A double wall consists of two barriers of width ``width_ang`` centered at
+    ``center ± width_ang``.  Thus its central well and each barrier have the
+    same width.  Regions outside the named barriers are zero.
+    """
+
+    config.validate(grid)
+    x = grid.points()
+    center = 0.5 * (grid.x_min_ang + grid.x_max_ang)
+    span = grid.x_max_ang - grid.x_min_ang
+    half_width = 0.5 * config.width_ang
+
+    if config.kind == "no potential":
+        structural = np.zeros_like(x)
+    elif config.kind == "harmonic":
+        structural = config.height_ev * (2.0 * (x - center) / span) ** 2
+    elif config.kind == "well":
+        structural = np.full_like(x, config.height_ev)
+        structural[np.abs(x - center) <= half_width] = 0.0
+    elif config.kind == "single-wall":
+        structural = np.zeros_like(x)
+        structural[np.abs(x - center) <= half_width] = config.height_ev
+    else:  # double-wall
+        structural = np.zeros_like(x)
+        left = np.abs(x - (center - config.width_ang)) <= half_width
+        right = np.abs(x - (center + config.width_ang)) <= half_width
+        structural[left | right] = config.height_ev
+
+    bias = -config.bias_ev * (x - center) / span
+    return structural + bias
+</script>
+<script type="text/plain" id="py-dft">"""Numerical core for a one-dimensional effective-mass DFT demonstration.
+
+The user-facing API accepts Angstrom and eV.  The finite-difference and SCF
+calculations use effective atomic units internally, where the kinetic term is
+``-1/2 d²/dx²``.  The exchange and softened Hartree expressions intentionally
+match the model used by the original project; this is a pedagogical 1D model,
+not a general electronic-structure implementation.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Literal
+
+import numpy as np
+
+from potential import Grid1D
+
+
+BOHR_ANG = 0.529177210903
+HARTREE_EV = 27.211386245988
+BOLTZMANN_EV_PER_K = 8.617333262145e-5
+ELEMENTARY_CHARGE_C = 1.602176634e-19
+PLANCK_J_S = 6.62607015e-34
+
+
+@dataclass(frozen=True)
+class EffectiveUnits:
+    """Conversion factors for an effective mass and relative dielectric."""
+
+    effective_mass: float = 1.0
+    dielectric: float = 1.0
+
+    def __post_init__(self) -> None:
+        if self.effective_mass <= 0 or self.dielectric <= 0:
+            raise ValueError("effective_mass and dielectric must be positive")
+
+    @property
+    def length_ang(self) -> float:
+        return BOHR_ANG * self.dielectric / self.effective_mass
+
+    @property
+    def energy_ev(self) -> float:
+        return HARTREE_EV * self.effective_mass / self.dielectric**2
+
+
+@dataclass(frozen=True)
+class Hamiltonian:
+    """External-potential Hamiltonian and its physical grid."""
+
+    grid: Grid1D
+    external_potential_ev: np.ndarray
+    effective_mass: float = 1.0
+    dielectric: float = 1.0
+
+    def __post_init__(self) -> None:
+        potential = np.asarray(self.external_potential_ev, dtype=float)
+        if potential.shape != (self.grid.n_points,):
+            raise ValueError("external_potential_ev must have one value per grid point")
+        if not np.all(np.isfinite(potential)):
+            raise ValueError("external_potential_ev must be finite")
+        object.__setattr__(self, "external_potential_ev", potential.copy())
+
+    @property
+    def units(self) -> EffectiveUnits:
+        return EffectiveUnits(self.effective_mass, self.dielectric)
+
+    @property
+    def x_ang(self) -> np.ndarray:
+        return self.grid.points()
+
+    @property
+    def x_internal(self) -> np.ndarray:
+        return self.x_ang / self.units.length_ang
+
+    @property
+    def spacing_internal(self) -> float:
+        return float(self.x_internal[1] - self.x_internal[0])
+
+    @property
+    def external_potential_internal(self) -> np.ndarray:
+        return self.external_potential_ev / self.units.energy_ev
+
+    @property
+    def kinetic_internal(self) -> np.ndarray:
+        n = self.grid.n_points
+        h = self.spacing_internal
+        diagonal = np.full(n, 1.0 / h**2)
+        off_diagonal = np.full(n - 1, -0.5 / h**2)
+        return np.diag(diagonal) + np.diag(off_diagonal, 1) + np.diag(off_diagonal, -1)
+
+    @property
+    def hamiltonian_internal(self) -> np.ndarray:
+        return self.kinetic_internal + np.diag(self.external_potential_internal)
+
+
+@dataclass(frozen=True)
+class SCFConfig:
+    electron_count: int = 2
+    max_iterations: int = 150
+    energy_tolerance_ev: float = 1e-5
+    mixing: float = 0.02
+    criterion: Literal["total_energy", "eigenvalue"] = "total_energy"
+    scaled_density: bool = False
+    hartree_softening_internal: float = 0.1
+
+    def __post_init__(self) -> None:
+        if self.electron_count < 1:
+            raise ValueError("electron_count must be at least 1")
+        if self.max_iterations < 2:
+            raise ValueError("max_iterations must be at least 2")
+        if self.energy_tolerance_ev <= 0:
+            raise ValueError("energy_tolerance_ev must be positive")
+        if not 0 < self.mixing <= 1:
+            raise ValueError("mixing must be in (0, 1]")
+        if self.criterion not in {"total_energy", "eigenvalue"}:
+            raise ValueError("criterion must be 'total_energy' or 'eigenvalue'")
+        if self.hartree_softening_internal <= 0:
+            raise ValueError("hartree_softening_internal must be positive")
+
+
+@dataclass(frozen=True)
+class MSDFTConfig:
+    """Settings for a finite L-C-R MS-DFT-inspired occupation calculation.
+
+    ``bias_ev`` fixes ``mu_left - mu_right``.  The common offset of those
+    quasi-Fermi levels is found each SCF iteration to conserve electron_count.
+    ``left_fraction`` and ``right_fraction`` define the L/C/R regions.
+    """
+
+    electron_count: int = 2
+    bias_ev: float = 0.0
+    temperature_k: float = 300.0
+    left_fraction: float = 0.25
+    right_fraction: float = 0.75
+    max_iterations: int = 150
+    density_tolerance: float = 1e-6
+    mixing: float = 0.02
+    hartree_softening_internal: float = 0.1
+
+    def __post_init__(self) -> None:
+        if self.electron_count < 1:
+            raise ValueError("electron_count must be at least 1")
+        if self.temperature_k <= 0:
+            raise ValueError("temperature_k must be positive for MS-DFT")
+        if not 0 < self.left_fraction < self.right_fraction < 1:
+            raise ValueError("require 0 < left_fraction < right_fraction < 1")
+        if self.max_iterations < 2 or self.density_tolerance <= 0:
+            raise ValueError("invalid MS-DFT convergence settings")
+        if not 0 < self.mixing <= 1 or self.hartree_softening_internal <= 0:
+            raise ValueError("invalid mixing or Hartree softening")
+
+
+@dataclass
+class SCFResult:
+    x_ang: np.ndarray
+    external_potential_ev: np.ndarray
+    effective_potential_ev: np.ndarray
+    density_per_ang: np.ndarray
+    eigenvalues_ev: np.ndarray
+    wavefunctions_per_sqrt_ang: np.ndarray
+    hamiltonian_internal: np.ndarray
+    hartree_potential_ev: np.ndarray
+    exchange_potential_ev: np.ndarray
+    total_energy_ev: float
+    energy_history_ev: list[float]
+    criterion_history_ev: list[float]
+    converged: bool
+    iterations: int
+    message: str
+
+
+@dataclass
+class MSDFTResult:
+    """MS-DFT result; common fields keep plotting and saving compatible."""
+
+    x_ang: np.ndarray
+    external_potential_ev: np.ndarray
+    effective_potential_ev: np.ndarray
+    density_per_ang: np.ndarray
+    eigenvalues_ev: np.ndarray
+    wavefunctions_per_sqrt_ang: np.ndarray
+    hamiltonian_internal: np.ndarray
+    hartree_potential_ev: np.ndarray
+    exchange_potential_ev: np.ndarray
+    total_energy_ev: float
+    energy_history_ev: list[float]
+    criterion_history_ev: list[float]
+    converged: bool
+    iterations: int
+    message: str
+    occupations: np.ndarray
+    left_weights: np.ndarray
+    right_weights: np.ndarray
+    mu_left_ev: float
+    mu_right_ev: float
+
+
+def occupations(electron_count: int) -> np.ndarray:
+    """Return closed-shell occupations, with one electron in an odd final state."""
+
+    values = [2.0] * (electron_count // 2)
+    if electron_count % 2:
+        values.append(1.0)
+    return np.asarray(values, dtype=float)
+
+
+def normalize_orbitals(eigenvectors: np.ndarray, spacing: float) -> np.ndarray:
+    """Normalize every column for ``integral |psi|² dx = 1``."""
+
+    norms = np.sqrt(np.sum(np.abs(eigenvectors) ** 2, axis=0) * spacing)
+    if np.any(norms == 0):
+        raise ValueError("cannot normalize a zero orbital")
+    return eigenvectors / norms[np.newaxis, :]
+
+
+def density_from_orbitals(
+    electron_count: int, wavefunctions: np.ndarray
+) -> np.ndarray:
+    occ = occupations(electron_count)
+    if wavefunctions.shape[1] < len(occ):
+        raise ValueError("not enough orbitals for electron_count")
+    return np.sum(wavefunctions[:, : len(occ)] ** 2 * occ[np.newaxis, :], axis=1)
+
+
+def density_from_occupations(wavefunctions: np.ndarray, occupation_values: np.ndarray) -> np.ndarray:
+    """Return ``sum_i f_i |psi_i|²`` for (possibly fractional) occupations."""
+
+    if wavefunctions.shape[1] != len(occupation_values):
+        raise ValueError("occupation count must match the number of orbitals")
+    return np.sum(np.abs(wavefunctions) ** 2 * occupation_values[np.newaxis, :], axis=1)
+
+
+def reservoir_weights(
+    wavefunctions: np.ndarray, spacing: float, left_mask: np.ndarray, right_mask: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    probability = np.abs(wavefunctions) ** 2
+    return probability[left_mask].sum(axis=0) * spacing, probability[right_mask].sum(axis=0) * spacing
+
+
+def msdft_occupations(
+    eigenvalues_ev: np.ndarray,
+    left_weights: np.ndarray,
+    right_weights: np.ndarray,
+    electron_count: int,
+    bias_ev: float,
+    temperature_k: float,
+) -> tuple[np.ndarray, float, float]:
+    """Apply MS-DFT rule I and determine the charge-conserving mu offset."""
+
+    if electron_count > 2 * len(eigenvalues_ev):
+        raise ValueError("electron_count exceeds the number of available spin orbitals")
+    left_origin = left_weights >= right_weights
+
+    def occupation_at(mu_mid_ev: float) -> np.ndarray:
+        reservoir_mu = np.where(left_origin, mu_mid_ev + bias_ev / 2, mu_mid_ev - bias_ev / 2)
+        argument = np.clip(
+            (eigenvalues_ev - reservoir_mu) / (BOLTZMANN_EV_PER_K * temperature_k), -700, 700
+        )
+        return 2.0 / (1.0 + np.exp(argument))
+
+    margin_ev = max(20 * BOLTZMANN_EV_PER_K * temperature_k, abs(bias_ev) + 1.0)
+    lower, upper = float(eigenvalues_ev.min() - margin_ev), float(eigenvalues_ev.max() + margin_ev)
+    for _ in range(100):
+        middle = (lower + upper) / 2
+        if occupation_at(middle).sum() < electron_count:
+            lower = middle
+        else:
+            upper = middle
+    mu_mid_ev = (lower + upper) / 2
+    return occupation_at(mu_mid_ev), mu_mid_ev + bias_ev / 2, mu_mid_ev - bias_ev / 2
+
+
+def exchange_density_functional(density: np.ndarray, spacing: float) -> tuple[float, np.ndarray]:
+    coefficient = (3.0 / np.pi) ** (1.0 / 3.0)
+    energy = -0.75 * coefficient * float(np.sum(density ** (4.0 / 3.0)) * spacing)
+    potential = -coefficient * density ** (1.0 / 3.0)
+    return energy, potential
+
+
+def softened_hartree(
+    density: np.ndarray, x: np.ndarray, softening: float
+) -> tuple[float, np.ndarray]:
+    spacing = float(x[1] - x[0])
+    separation = x[:, np.newaxis] - x[np.newaxis, :]
+    kernel = 1.0 / np.sqrt(separation**2 + softening)
+    potential = kernel @ density * spacing
+    energy = 0.5 * float(np.sum(density * potential) * spacing)
+    return energy, potential
+
+
+class DFTSolver:
+    """Solve the SCF equations for one :class:`Hamiltonian`."""
+
+    def __init__(self, hamiltonian: Hamiltonian):
+        self.hamiltonian = hamiltonian
+
+    def solve(self, config: SCFConfig) -> SCFResult:
+        system = self.hamiltonian
+        if config.electron_count > 2 * system.grid.n_points:
+            raise ValueError("electron_count exceeds the number of available spin orbitals")
+        x = system.x_internal
+        spacing = system.spacing_internal
+        energy_scale = system.units.energy_ev
+        external = system.external_potential_internal
+        # Starting with the external-potential density preserves particle number
+        # during linear mixing.  Starting from zero would make the early SCF
+        # densities integrate to less than the requested electron count.
+        _, initial_vectors = np.linalg.eigh(system.hamiltonian_internal)
+        initial_wavefunctions = normalize_orbitals(initial_vectors, spacing)
+        density = density_from_orbitals(config.electron_count, initial_wavefunctions)
+        previous_criterion: float | None = None
+        energy_history: list[float] = []
+        criterion_history: list[float] = []
+        converged = False
+
+        for iteration in range(1, config.max_iterations + 1):
+            if config.electron_count == 1:
+                hartree_energy = exchange_energy = 0.0
+                hartree = exchange = np.zeros_like(density)
+            else:
+                hartree_energy, hartree = softened_hartree(
+                    density, x, config.hartree_softening_internal
+                )
+                exchange_energy, exchange = exchange_density_functional(density, spacing)
+
+            hamiltonian = system.kinetic_internal + np.diag(external + hartree + exchange)
+            eigenvalues, eigenvectors = np.linalg.eigh(hamiltonian)
+            wavefunctions = normalize_orbitals(eigenvectors, spacing)
+            orbital_density = density_from_orbitals(config.electron_count, wavefunctions)
+
+            occupied = occupations(config.electron_count)
+            eigen_energy = float(np.dot(occupied, eigenvalues[: len(occupied)]))
+            exchange_integral = float(np.sum(density * exchange) * spacing)
+            total_energy = eigen_energy - hartree_energy + exchange_energy - exchange_integral
+            criterion = total_energy if config.criterion == "total_energy" else float(eigenvalues[0])
+            total_energy_ev = total_energy * energy_scale
+            criterion_ev = criterion * energy_scale
+            energy_history.append(total_energy_ev)
+            criterion_history.append(criterion_ev)
+
+            mixed_density = config.mixing * orbital_density + (1.0 - config.mixing) * density
+            if config.scaled_density and config.electron_count > 1:
+                mixed_density *= (config.electron_count - 1) / config.electron_count
+
+            if previous_criterion is not None:
+                difference_ev = abs(criterion_ev - previous_criterion)
+                if difference_ev < config.energy_tolerance_ev:
+                    density = mixed_density
+                    converged = True
+                    break
+            previous_criterion = criterion_ev
+            density = mixed_density
+
+        density_per_ang = density / system.units.length_ang
+        wavefunctions_per_sqrt_ang = wavefunctions / np.sqrt(system.units.length_ang)
+        message = (
+            f"converged after {iteration} iterations"
+            if converged
+            else f"did not converge after {config.max_iterations} iterations"
+        )
+        return SCFResult(
+            x_ang=system.x_ang,
+            external_potential_ev=system.external_potential_ev.copy(),
+            effective_potential_ev=(external + hartree + exchange) * energy_scale,
+            density_per_ang=density_per_ang,
+            eigenvalues_ev=eigenvalues * energy_scale,
+            wavefunctions_per_sqrt_ang=wavefunctions_per_sqrt_ang,
+            hamiltonian_internal=hamiltonian,
+            hartree_potential_ev=hartree * energy_scale,
+            exchange_potential_ev=exchange * energy_scale,
+            total_energy_ev=total_energy_ev,
+            energy_history_ev=energy_history,
+            criterion_history_ev=criterion_history,
+            converged=converged,
+            iterations=iteration,
+            message=message,
+        )
+
+
+class MSDFTSolver:
+    """Finite-grid MS-DFT occupation solver for a left-channel-right model."""
+
+    def __init__(self, hamiltonian: Hamiltonian):
+        self.hamiltonian = hamiltonian
+
+    def solve(self, config: MSDFTConfig) -> MSDFTResult:
+        system = self.hamiltonian
+        if config.electron_count > 2 * system.grid.n_points:
+            raise ValueError("electron_count exceeds the number of available spin orbitals")
+        x, spacing = system.x_internal, system.spacing_internal
+        energy_scale = system.units.energy_ev
+        external = system.external_potential_internal
+        indices = np.arange(system.grid.n_points)
+        left_mask = indices < int(np.ceil(config.left_fraction * system.grid.n_points))
+        right_mask = indices >= int(np.floor(config.right_fraction * system.grid.n_points))
+
+        eigenvalues, eigenvectors = np.linalg.eigh(system.hamiltonian_internal)
+        wavefunctions = normalize_orbitals(eigenvectors, spacing)
+        left_weights, right_weights = reservoir_weights(wavefunctions, spacing, left_mask, right_mask)
+        occupation_values, _, _ = msdft_occupations(
+            eigenvalues * energy_scale, left_weights, right_weights,
+            config.electron_count, config.bias_ev, config.temperature_k,
+        )
+        density = density_from_occupations(wavefunctions, occupation_values)
+        energy_history: list[float] = []
+        residual_history: list[float] = []
+        converged = False
+
+        for iteration in range(1, config.max_iterations + 1):
+            if config.electron_count == 1:
+                hartree_energy = exchange_energy = 0.0
+                hartree = exchange = np.zeros_like(density)
+            else:
+                hartree_energy, hartree = softened_hartree(density, x, config.hartree_softening_internal)
+                exchange_energy, exchange = exchange_density_functional(density, spacing)
+
+            hamiltonian = system.kinetic_internal + np.diag(external + hartree + exchange)
+            eigenvalues, eigenvectors = np.linalg.eigh(hamiltonian)
+            wavefunctions = normalize_orbitals(eigenvectors, spacing)
+            left_weights, right_weights = reservoir_weights(wavefunctions, spacing, left_mask, right_mask)
+            occupation_values, mu_left_ev, mu_right_ev = msdft_occupations(
+                eigenvalues * energy_scale, left_weights, right_weights,
+                config.electron_count, config.bias_ev, config.temperature_k,
+            )
+            orbital_density = density_from_occupations(wavefunctions, occupation_values)
+            mixed_density = config.mixing * orbital_density + (1.0 - config.mixing) * density
+            residual = float(np.sqrt(np.sum((mixed_density - density) ** 2) * spacing))
+            residual_history.append(residual)
+            density = mixed_density
+
+            eigen_energy = float(np.dot(occupation_values, eigenvalues))
+            exchange_integral = float(np.sum(density * exchange) * spacing)
+            energy_history.append((eigen_energy - hartree_energy + exchange_energy - exchange_integral) * energy_scale)
+            if residual < config.density_tolerance:
+                converged = True
+                break
+
+        return MSDFTResult(
+            x_ang=system.x_ang,
+            external_potential_ev=system.external_potential_ev.copy(),
+            effective_potential_ev=(external + hartree + exchange) * energy_scale,
+            density_per_ang=density / system.units.length_ang,
+            eigenvalues_ev=eigenvalues * energy_scale,
+            wavefunctions_per_sqrt_ang=wavefunctions / np.sqrt(system.units.length_ang),
+            hamiltonian_internal=hamiltonian,
+            hartree_potential_ev=hartree * energy_scale,
+            exchange_potential_ev=exchange * energy_scale,
+            total_energy_ev=energy_history[-1],
+            energy_history_ev=energy_history,
+            criterion_history_ev=residual_history,
+            converged=converged,
+            iterations=iteration,
+            message=(f"converged after {iteration} iterations" if converged else f"did not converge after {config.max_iterations} iterations"),
+            occupations=occupation_values,
+            left_weights=left_weights,
+            right_weights=right_weights,
+            mu_left_ev=mu_left_ev,
+            mu_right_ev=mu_right_ev,
+        )
+
+
+@dataclass(frozen=True)
+class BallisticTransportConfig:
+    energy_min_ev: float = 0.0
+    energy_max_ev: float = 80.0
+    energy_points: int = 161
+    fermi_left_ev: float = 0.0
+    fermi_right_ev: float = 0.0
+    temperature_k: float = 300.0
+    eta_ev: float = 1e-7
+    spin_degeneracy: int = 2
+
+    def __post_init__(self) -> None:
+        if self.energy_max_ev <= self.energy_min_ev:
+            raise ValueError("energy_max_ev must be greater than energy_min_ev")
+        if self.energy_points < 2:
+            raise ValueError("energy_points must be at least 2")
+        if self.temperature_k < 0:
+            raise ValueError("temperature_k cannot be negative")
+        if self.eta_ev <= 0:
+            raise ValueError("eta_ev must be positive")
+        if self.spin_degeneracy < 1:
+            raise ValueError("spin_degeneracy must be at least 1")
+
+
+@dataclass
+class BallisticTransportResult:
+    energy_ev: np.ndarray
+    transmission: np.ndarray
+    current_a: float
+
+
+def fermi_distribution(energy_ev: np.ndarray | float, fermi_ev: float, temperature_k: float) -> np.ndarray:
+    energy = np.asarray(energy_ev, dtype=float)
+    if temperature_k == 0:
+        return np.where(energy < fermi_ev, 1.0, np.where(energy > fermi_ev, 0.0, 0.5))
+    argument = np.clip((energy - fermi_ev) / (BOLTZMANN_EV_PER_K * temperature_k), -700, 700)
+    return 1.0 / (1.0 + np.exp(argument))
+
+
+def _lead_self_energy(energy: complex, potential: float, hopping: float) -> complex:
+    cosine = 1.0 - (energy - potential) / (2.0 * hopping)
+    wavevector = np.arccos(cosine)
+    return -hopping * np.exp(1j * wavevector)
+
+
+def calculate_ballistic_transport(
+    system: Hamiltonian, result: SCFResult, config: BallisticTransportConfig
+) -> BallisticTransportResult:
+    """Calculate coherent two-terminal transmission and Landauer current."""
+
+    n = system.grid.n_points
+    energy_scale = system.units.energy_ev
+    energies_ev = np.linspace(config.energy_min_ev, config.energy_max_ev, config.energy_points)
+    energies = energies_ev / energy_scale
+    eta = config.eta_ev / energy_scale
+    hopping = 1.0 / (2.0 * system.spacing_internal**2)
+    endpoint_potential = result.effective_potential_ev / energy_scale
+    identity = np.eye(n, dtype=complex)
+    transmission = np.zeros_like(energies_ev)
+
+    for index, energy in enumerate(energies):
+        sigma_left = _lead_self_energy(energy + 1j * eta, endpoint_potential[0], hopping)
+        sigma_right = _lead_self_energy(energy + 1j * eta, endpoint_potential[-1], hopping)
+        gamma_left = float((-2.0 * sigma_left.imag).real)
+        gamma_right = float((-2.0 * sigma_right.imag).real)
+        if gamma_left <= 0 or gamma_right <= 0:
+            continue
+        matrix = (energy + 1j * eta) * identity - result.hamiltonian_internal.copy()
+        matrix[0, 0] -= sigma_left
+        matrix[-1, -1] -= sigma_right
+        endpoint_column = np.linalg.solve(matrix, np.eye(n, 1, 0, dtype=complex)[:, 0])
+        transmission[index] = max(0.0, gamma_left * gamma_right * abs(endpoint_column[-1]) ** 2)
+
+    occupation_difference = fermi_distribution(
+        energies_ev, config.fermi_left_ev, config.temperature_k
+    ) - fermi_distribution(energies_ev, config.fermi_right_ev, config.temperature_k)
+    if hasattr(np, "trapezoid"):
+        integrator = np.trapezoid
+    else:
+        integrator = np.trapz
+    # integrator = getattr(np, "trapezoid", np.trapz)
+    integral_joule = integrator(transmission * occupation_difference, energies_ev * ELEMENTARY_CHARGE_C)
+    current = config.spin_degeneracy * ELEMENTARY_CHARGE_C / PLANCK_J_S * integral_joule
+    return BallisticTransportResult(energies_ev, transmission, float(current))
+</script>
+<script type="text/plain" id="py-wrapper">import json
+import numpy as np
+from potential import Grid1D, PotentialConfig, build_potential
+from DFTcal import (
+    Hamiltonian, SCFConfig, DFTSolver, MSDFTConfig, MSDFTSolver,
+    BallisticTransportConfig, calculate_ballistic_transport
+)
+
+def run_calculation(config_json):
+    c = json.loads(config_json)
+    grid = Grid1D(float(c["x_min_ang"]), float(c["x_max_ang"]), int(c["n_points"]))
+    potential_config = PotentialConfig(
+        str(c["potential_kind"]), float(c["height_ev"]),
+        float(c["width_ang"]), float(c["bias_ev"])
+    )
+    system = Hamiltonian(
+        grid, build_potential(grid, potential_config),
+        float(c["effective_mass"]), float(c["dielectric"])
+    )
+
+    if c["mode"] == "msdft":
+        scf_config = MSDFTConfig(
+            electron_count=int(c["electron_count"]),
+            bias_ev=float(c["bias_ev"]),
+            temperature_k=float(c["temperature_k"]),
+            left_fraction=float(c["left_fraction"]),
+            right_fraction=float(c["right_fraction"]),
+            max_iterations=int(c["max_iterations"]),
+            density_tolerance=float(c["tolerance"]),
+            mixing=float(c["mixing"]),
+        )
+        scf_result = MSDFTSolver(system).solve(scf_config)
+    else:
+        scf_config = SCFConfig(
+            electron_count=int(c["electron_count"]),
+            max_iterations=int(c["max_iterations"]),
+            energy_tolerance_ev=float(c["tolerance"]),
+            mixing=float(c["mixing"]),
+            criterion=str(c["criterion"]),
+            scaled_density=bool(c["scaled_density"]),
+        )
+        scf_result = DFTSolver(system).solve(scf_config)
+
+    transport_result = None
+    transport_config = None
+    if bool(c["calculate_transport"]):
+        transport_config = BallisticTransportConfig(
+            energy_min_ev=float(c["energy_min_ev"]),
+            energy_max_ev=float(c["energy_max_ev"]),
+            energy_points=int(c["energy_points"]),
+            fermi_left_ev=float(c["fermi_left_ev"]),
+            fermi_right_ev=float(c["fermi_right_ev"]),
+            temperature_k=float(c["temperature_k"]),
+        )
+        if c["mode"] == "msdft":
+            transport_config = BallisticTransportConfig(
+                transport_config.energy_min_ev,
+                transport_config.energy_max_ev,
+                transport_config.energy_points,
+                scf_result.mu_left_ev,
+                scf_result.mu_right_ev,
+                scf_config.temperature_k,
+                transport_config.eta_ev,
+                transport_config.spin_degeneracy,
+            )
+        transport_result = calculate_ballistic_transport(system, scf_result, transport_config)
+
+    density_integral = float(np.trapezoid(scf_result.density_per_ang, scf_result.x_ang) if hasattr(np, "trapezoid") else np.trapz(scf_result.density_per_ang, scf_result.x_ang))
+    output = {
+        "mode": c["mode"],
+        "message": scf_result.message,
+        "converged": bool(scf_result.converged),
+        "iterations": int(scf_result.iterations),
+        "total_energy_ev": float(scf_result.total_energy_ev),
+        "density_integral": density_integral,
+        "x_ang": scf_result.x_ang.tolist(),
+        "external_potential_ev": scf_result.external_potential_ev.tolist(),
+        "effective_potential_ev": scf_result.effective_potential_ev.tolist(),
+        "density_per_ang": scf_result.density_per_ang.tolist(),
+        "eigenvalues_ev": scf_result.eigenvalues_ev.tolist(),
+        "wavefunctions_per_sqrt_ang": scf_result.wavefunctions_per_sqrt_ang[:, :5].tolist(),
+        "energy_history_ev": [float(v) for v in scf_result.energy_history_ev],
+        "criterion_history": [float(v) for v in scf_result.criterion_history_ev],
+        "criterion_label": "Density residual [a.u.]" if c["mode"] == "msdft" else ("Total energy [eV]" if c["criterion"] == "total_energy" else "Ground eigenvalue [eV]"),
+    }
+
+    if c["mode"] == "msdft":
+        output.update({
+            "occupations": scf_result.occupations.tolist(),
+            "left_weights": scf_result.left_weights.tolist(),
+            "right_weights": scf_result.right_weights.tolist(),
+            "mu_left_ev": float(scf_result.mu_left_ev),
+            "mu_right_ev": float(scf_result.mu_right_ev),
+        })
+
+    if transport_result is not None:
+        output["transport"] = {
+            "energy_ev": transport_result.energy_ev.tolist(),
+            "transmission": transport_result.transmission.tolist(),
+            "current_a": float(transport_result.current_a),
+            "fermi_left_ev": float(transport_config.fermi_left_ev),
+            "fermi_right_ev": float(transport_config.fermi_right_ev),
+        }
+    else:
+        output["transport"] = None
+
+    return json.dumps(output, separators=(",", ":"), allow_nan=False)
+</script>
+<script>
+let pyodideInstance = null;
+let pyodidePromise = null;
+let lastResult = null;
+let lastConfig = null;
+const charts = {};
+const byId = id => document.getElementById(id);
+const num = id => Number(byId(id).value);
+
+function setStatus(message, kind='') {
+  const el = byId('status'); el.textContent = message; el.className = 'status' + (kind ? ' ' + kind : '');
+}
+function setModeVisibility() {
+  const isMS = byId('mode').value === 'msdft';
+  document.querySelectorAll('.ms-only').forEach(el => el.classList.toggle('hidden', !isMS));
+  document.querySelectorAll('.dft-only').forEach(el => el.classList.toggle('hidden', isMS));
+  byId('modeNote').textContent = isMS
+    ? 'L/C/R 영역의 파동함수 weight로 상태 기원을 구분하고, μL·μR에 따른 Fermi 점유를 SCF 밀도에 반영합니다. 현재 소스의 MS-DFT-inspired 점유 모델이며, tolerance는 밀도 잔차 기준입니다. 주의: 기존 코드와 동일하게 bias는 외부 선형 퍼텐셜과 μL−μR에 모두 반영됩니다.'
+    : '평형 DFT는 정수 닫힌껍질 점유를 사용합니다. tolerance의 단위는 eV이며, scaled density는 비교용 옵션입니다.';
+  byId('transportNote').textContent = isMS
+    ? 'MS-DFT 모드에서는 Fermi 준위와 온도를 SCF에서 구한 quasi-Fermi level 및 MS-DFT 온도로 자동 설정합니다.'
+    : '평형 DFT 모드에서는 위의 두 Fermi 준위와 온도로 Landauer 전류를 계산합니다.';
+}
+function readConfig() {
+  const mode = byId('mode').value;
+  return {
+    mode,
+    potential_kind: byId('potentialKind').value,
+    height_ev: num('height'), width_ang: num('width'), bias_ev: num('bias'),
+    x_min_ang: num('xMin'), x_max_ang: num('xMax'), n_points: Math.trunc(num('nPoints')),
+    effective_mass: num('mass'), dielectric: num('dielectric'),
+    electron_count: Math.trunc(num('electrons')), max_iterations: Math.trunc(num('maxIter')),
+    tolerance: num('tolerance'), mixing: num('mixing'), criterion: byId('criterion').value,
+    scaled_density: byId('scaledDensity').checked,
+    left_fraction: num('leftFraction'), right_fraction: num('rightFraction'),
+    calculate_transport: byId('calcTransport').checked,
+    energy_min_ev: num('energyMin'), energy_max_ev: num('energyMax'), energy_points: Math.trunc(num('energyPoints')),
+    fermi_left_ev: num('fermiLeft'), fermi_right_ev: num('fermiRight'), temperature_k: num('temperature')
+  };
+}
+function validateConfig(c) {
+  const finite = Object.entries(c).filter(([k,v]) => typeof v === 'number').every(([,v]) => Number.isFinite(v));
+  if (!finite) throw new Error('모든 숫자 입력란에는 유효한 숫자를 입력해야 합니다.');
+  if (!(c.x_max_ang > c.x_min_ang)) throw new Error('x max는 x min보다 커야 합니다.');
+  if (c.n_points < 3 || c.n_points > 1001) throw new Error('Grid points는 3~1001이어야 합니다.');
+  if (!(c.width_ang > 0 && c.width_ang <= c.x_max_ang-c.x_min_ang)) throw new Error('Width는 0보다 크고 전체 격자 길이 이하여야 합니다.');
+  if (!(c.effective_mass > 0 && c.dielectric > 0)) throw new Error('유효질량과 유전율은 양수여야 합니다.');
+  if (!(c.electron_count >= 1 && c.electron_count <= 20 && c.electron_count <= 2*c.n_points)) throw new Error('전자 수는 1~20 범위이며, 계산 격자에서 표현 가능한 수 이하여야 합니다.');
+  if (!(c.max_iterations >= 2 && c.max_iterations <= 2000)) throw new Error('Max iterations는 2~2000이어야 합니다.');
+  if (!(c.mixing >= 0.001 && c.mixing <= 1)) throw new Error('Mixing은 0.001~1 범위여야 합니다.');
+  if (!(c.tolerance > 0)) throw new Error('Convergence tolerance는 양수여야 합니다.');
+  if (c.mode === 'msdft') {
+    if (!(c.temperature_k > 0 && c.temperature_k <= 5000)) throw new Error('MS-DFT 모드에서는 온도가 0 K 초과 5000 K 이하여야 합니다.');
+    if (!(c.left_fraction > 0 && c.left_fraction < c.right_fraction && c.right_fraction < 1)) throw new Error('L/R 경계는 0 < L < R < 1을 만족해야 합니다.');
+  }
+  if (c.calculate_transport) {
+    if (!(c.energy_max_ev > c.energy_min_ev)) throw new Error('전송 에너지 최댓값은 최솟값보다 커야 합니다.');
+    if (!(c.energy_points >= 2 && c.energy_points <= 1001)) throw new Error('Energy points는 2~1001이어야 합니다.');
+    if (c.temperature_k < 0) throw new Error('온도는 0 K 이상이어야 합니다.');
+  }
+}
+async function ensureRuntime() {
+  if (pyodideInstance) return pyodideInstance;
+  if (!pyodidePromise) pyodidePromise = (async () => {
+    setStatus('브라우저 계산 환경을 준비하고 있습니다. 첫 실행에는 Python 및 NumPy 모듈을 내려받습니다…');
+    const py = await loadPyodide({indexURL: 'https://cdn.jsdelivr.net/pyodide/v0.27.7/full/'});
+    await py.loadPackage('numpy');
+    const fs = py.FS;
+    fs.writeFile('/home/pyodide/potential.py', byId('py-potential').textContent);
+    fs.writeFile('/home/pyodide/DFTcal.py', byId('py-dft').textContent);
+    fs.writeFile('/home/pyodide/browser_adapter.py', byId('py-wrapper').textContent);
+    await py.runPythonAsync("import sys; sys.path.insert(0, '/home/pyodide'); from browser_adapter import run_calculation");
+    pyodideInstance = py;
+    return py;
+  })();
+  try { return await pyodidePromise; }
+  catch (error) { pyodidePromise = null; throw error; }
+}
+function destroyChart(key) { if (charts[key]) { charts[key].destroy(); delete charts[key]; } }
+function makeLineChart(key, canvasId, datasets, xTitle, yTitle, xLabels, opts={}) {
+  destroyChart(key);
+  charts[key] = new Chart(byId(canvasId), {
+    type:'line', data:{labels:xLabels, datasets:datasets.map((d,i)=>({label:d.label,data:d.data,borderWidth:i===0?2:1.8,pointRadius:0,tension:0,borderColor:d.color,backgroundColor:d.color,fill:false}))},
+    options:{responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:true,labels:{boxWidth:12,font:{size:10}}},tooltip:{enabled:true}},scales:{x:{title:{display:true,text:xTitle},ticks:{maxTicksLimit:8,font:{size:9}}},y:{title:{display:true,text:yTitle},ticks:{font:{size:9}}}},...opts}
+  });
+}
+function renderResults(r) {
+  byId('methodPill').textContent = r.mode === 'msdft' ? 'MS-DFT occupation' : 'Equilibrium DFT';
+  byId('methodPill').className = 'pill ' + (r.converged ? 'ok' : 'bad');
+  byId('energyMetric').textContent = Number(r.total_energy_ev).toFixed(6);
+  byId('iterationMetric').textContent = String(r.iterations) + (r.converged ? ' ✓' : '');
+  byId('densityMetric').textContent = Number(r.density_integral).toFixed(6);
+  byId('currentMetric').textContent = r.transport ? Number(r.transport.current_a).toExponential(3) : '—';
+  const x = r.x_ang;
+  makeLineChart('potential','potentialChart',[
+    {label:'External',data:r.external_potential_ev,color:'#344054'},
+    {label:'Effective',data:r.effective_potential_ev,color:'#3867e8'}
+  ],'x [Å]','Potential [eV]',x);
+  makeLineChart('density','densityChart',[{label:'n(x)',data:r.density_per_ang,color:'#15966a'}],'x [Å]','Density [Å⁻¹]',x);
+  const states=[];
+  for (let i=0;i<Math.min(5,r.eigenvalues_ev.length);i++) {
+    states.push({label:'State '+(i+1)+' ('+Number(r.eigenvalues_ev[i]).toFixed(3)+' eV)',data:r.wavefunctions_per_sqrt_ang.map((row)=>row[i]+r.eigenvalues_ev[i]),color:['#3867e8','#e28b26','#15966a','#a05bd4','#d14b55'][i]});
+  }
+  states.push({label:'External potential',data:r.external_potential_ev,color:'#222222'});
+  makeLineChart('eigen','eigenChart',states,'x [Å]','Energy / shifted wavefunction [eV]',x);
+  makeLineChart('history','historyChart',[{label:r.criterion_label,data:r.criterion_history,color:'#805ad5'}],'Iteration',r.criterion_label,r.criterion_history.map((_,i)=>i+1));
+  if (r.transport) {
+    byId('transmissionCard').classList.remove('hidden');
+    makeLineChart('transmission','transmissionChart',[{label:'T(E)',data:r.transport.transmission,color:'#d97706'}],'Energy [eV]','Transmission',r.transport.energy_ev);
+  } else {
+    byId('transmissionCard').classList.add('hidden'); destroyChart('transmission');
+  }
+  if (r.mode === 'msdft') {
+    byId('occupationCard').classList.remove('hidden');
+    const tbody = byId('occupationBody'); tbody.innerHTML = '';
+    const count = r.occupations.length;
+    for (let i=0;i<count;i++) {
+      const l=r.left_weights[i], rr=r.right_weights[i];
+      const origin=l>=rr?'L-origin':'R-origin';
+      const tr=document.createElement('tr');
+      [i+1,Number(r.eigenvalues_ev[i]).toFixed(6),Number(r.occupations[i]).toFixed(6),Number(l).toFixed(4),Number(rr).toFixed(4),origin].forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.appendChild(td);});
+      tbody.appendChild(tr);
+    }
+    byId('quasiFermi').textContent = 'Quasi-Fermi levels: μL = '+r.mu_left_ev.toFixed(6)+' eV, μR = '+r.mu_right_ev.toFixed(6)+' eV';
+  } else byId('occupationCard').classList.add('hidden');
+}
+function csvEscape(v) { const s=String(v); return '"'+s.replaceAll('"','""')+'"'; }
+function downloadBlob(blob, name) { const url=URL.createObjectURL(blob); const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500); }
+async function saveResultZip() {
+  if (!lastResult || !lastConfig) return;
+  if (typeof JSZip === 'undefined') { setStatus('ZIP 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인하세요.','error'); return; }
+  const zip = new JSZip();
+  const stamp = new Date().toISOString().replaceAll(':','-').replaceAll('.','-');
+  const folder = zip.folder('run-'+stamp);
+  const result = lastResult, config = lastConfig;
+  folder.file('config.json', JSON.stringify({configuration:config, results:{converged:result.converged,iterations:result.iterations,total_energy_ev:result.total_energy_ev,density_integral:result.density_integral,transport:result.transport?{current_a:result.transport.current_a,fermi_left_ev:result.transport.fermi_left_ev,fermi_right_ev:result.transport.fermi_right_ev}:null,quasi_fermi:result.mode==='msdft'?{mu_left_ev:result.mu_left_ev,mu_right_ev:result.mu_right_ev}:null}},null,2));
+  const historyRows = [['iteration','total_energy_ev',result.mode==='msdft'?'density_residual':'criterion']];
+  result.energy_history_ev.forEach((e,i)=>historyRows.push([i+1,e,result.criterion_history[i]??'']));
+  folder.file('scf_history.csv',historyRows.map(row=>row.map(csvEscape).join(',')).join('\n'));
+  if (result.mode==='msdft') {
+    const rows=[['state','energy_ev','occupation','left_weight','right_weight','origin']];
+    result.occupations.forEach((o,i)=>rows.push([i+1,result.eigenvalues_ev[i],o,result.left_weights[i],result.right_weights[i],result.left_weights[i]>=result.right_weights[i]?'L-origin':'R-origin']));
+    folder.file('occupations.csv',rows.map(row=>row.map(csvEscape).join(',')).join('\n'));
+  }
+  for (const [chartKey,file] of [['potential','potential.png'],['density','density.png'],['eigen','eigenstates.png'],['history','scf_history.png'],['transmission','transmission.png']]) {
+    if (charts[chartKey]) { const data=charts[chartKey].toBase64Image().split(',')[1]; folder.file(file,data,{base64:true}); }
+  }
+  setStatus('결과 파일을 묶고 있습니다…');
+  const blob = await zip.generateAsync({type:'blob'});
+  downloadBlob(blob,'dft-result-'+stamp+'.zip');
+  setStatus('결과 ZIP 파일을 다운로드했습니다.','success');
+}
+async function runCalculation() {
+  const btn=byId('runButton'); btn.disabled=true; byId('saveButton').disabled=true;
+  try {
+    const config=readConfig(); validateConfig(config);
+    const py=await ensureRuntime();
+    setStatus('SCF 및 선택한 수송 계산을 실행하고 있습니다…');
+    py.globals.set('browser_config_json',JSON.stringify(config));
+    const raw=await py.runPythonAsync('run_calculation(browser_config_json)');
+    py.globals.delete('browser_config_json');
+    const result=JSON.parse(raw);
+    lastConfig=config; lastResult=result; renderResults(result);
+    if (result.converged) setStatus(result.message+' · Total energy = '+result.total_energy_ev.toFixed(8)+' eV','success');
+    else setStatus(result.message+' · 총에너지 및 그래프는 표시했으며, 수렴 결과와 구분해 해석해야 합니다.','error');
+    byId('saveButton').disabled=false;
+  } catch (error) {
+    console.error(error); setStatus('Calculation error: '+(error.message||String(error)),'error');
+    lastResult=null; lastConfig=null;
+  } finally { btn.disabled=false; }
+}
+byId('mode').addEventListener('change',setModeVisibility);
+byId('calcTransport').addEventListener('change',()=>byId('transportFields').classList.toggle('hidden',!byId('calcTransport').checked));
+byId('runButton').addEventListener('click',runCalculation);
+byId('saveButton').addEventListener('click',saveResultZip);
+setModeVisibility();
+</script>
+</body>
+</html>
